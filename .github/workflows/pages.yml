@@ -1,0 +1,38 @@
+name: Publicar PWA
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Armar el sitio con el detector de manos (MediaPipe)
+        run: |
+          mkdir -p sitio/mp/wasm
+          cp -r www/. sitio/
+          npm pack @mediapipe/tasks-vision@1.3.0 --silent
+          tar xzf mediapipe-tasks-vision-1.3.0.tgz
+          cp package/vision_bundle.mjs sitio/mp/
+          cp package/wasm/vision_wasm_internal.js package/wasm/vision_wasm_internal.wasm sitio/mp/wasm/
+          curl -fL --retry 3 -o sitio/mp/hand_landmarker.task \
+            https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
+          touch sitio/.nojekyll
+          ls -lR sitio/mp
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: sitio
+      - id: despliegue
+        uses: actions/deploy-pages@v4

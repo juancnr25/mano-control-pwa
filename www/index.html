@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0B1220">
+<meta name="description" content="Controla tus presentaciones con gestos de la mano frente a la cámara">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ManoControl">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="iconos/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="iconos/apple-touch-icon.png">
+<title>ManoControl</title>
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<header class="top">
+  <div class="marca"><span class="logo">✋</span> ManoControl</div>
+  <div class="chip" id="chipEstado">apagado</div>
+</header>
+
+<main>
+<!-- ======================= INICIO ======================= -->
+<section class="tab on" id="t-inicio">
+  <button class="interruptor" id="bActivar"><b id="bActivarTxt">Activar gestos</b><small id="bActivarSub">usa la cámara frontal</small></button>
+
+  <div class="card solo-web">
+    <h2>Versión web</h2>
+    <p class="nota">Aquí los gestos funcionan con la app abierta y la pantalla encendida, y controlan tus presentaciones con <b>Remoto.py</b>. Para usarlos sobre otras apps del celular (atrás, inicio, música) instala el <b>APK</b>.</p>
+  </div>
+
+  <div class="card" id="cardPrep">
+    <h2>Preparación <span class="mini" id="prepCuenta"></span></h2>
+    <div class="fila" data-req="camara"><span class="ok"></span><div><b>Cámara<span class="solo-nativo"> y notificaciones</span></b><small class="solo-nativo">para ver tu mano y mostrar el aviso fijo</small><small class="solo-web">para ver tu mano; la imagen no sale del celular</small></div><button data-hacer="permisos">Permitir</button></div>
+    <div class="fila" data-req="accesibilidad"><span class="ok"></span><div><b>Accesibilidad</b><small>atrás, inicio, deslizar y el cursor sobre otras apps</small></div><button data-hacer="accesibilidad">Activar</button></div>
+    <div class="nota" id="notaRestringido">Si Android dice <i>"ajuste restringido"</i>: abre <b>Info de la app</b>, toca <b>⋮</b> arriba a la derecha y elige <b>Permitir ajustes restringidos</b>. Luego vuelve a Accesibilidad. <button class="link" data-hacer="app">Abrir Info de la app</button></div>
+    <div class="fila" data-req="bateria"><span class="ok"></span><div><b>Batería sin restricciones</b><small>para que HyperOS no cierre la cámara</small></div><button data-hacer="bateria">Quitar</button></div>
+    <div class="fila xiaomi" data-req="autoinicio"><span class="ok neutro"></span><div><b>Xiaomi: inicio automático y ventanas emergentes</b><small>actívalos para abrir apps con gestos</small></div><button data-hacer="autoinicio">Abrir</button></div>
+    <div class="fila xiaomi"><span class="ok neutro"></span><div><b>Xiaomi: otros permisos</b><small>"Mostrar ventanas emergentes en segundo plano"</small></div><button data-hacer="permisosMiui">Abrir</button></div>
+  </div>
+
+  <div class="card">
+    <h2>Modo activo</h2>
+    <div class="chips" id="chipsModos"></div>
+  </div>
+
+  <div class="card">
+    <h2>Vista en vivo <span class="mini" id="fps"></span></h2>
+    <div class="vista">
+      <canvas id="cvInicio" width="480" height="360"></canvas>
+      <div class="vistaInfo"><b id="poseTxt">sin mano</b><small id="poseSub"></small><div class="barra"><i id="holdBar"></i></div></div>
+    </div>
+    <label class="switch solo-nativo"><input type="checkbox" id="swEjecutar"><span></span>Ejecutar acciones con la app abierta</label>
+    <p class="nota solo-nativo">Con la app abierta los gestos solo se muestran aquí, salvo que actives este interruptor. Sal de la app y funcionan sobre cualquier pantalla.</p>
+    <p class="nota solo-web">La pantalla queda encendida mientras los gestos están activos. Si cambias de app, la cámara se apaga y vuelve al regresar.</p>
+    <h3>Últimos gestos</h3>
+    <ul class="log" id="log"></ul>
+  </div>
+</section>
+
+<!-- ======================= MODOS ======================= -->
+<section class="tab" id="t-modos">
+  <div class="card">
+    <h2>Modos</h2>
+    <p class="nota">Cada modo asigna una acción a cada gesto. El <b>puño sostenido 1 s</b> siempre pausa o reanuda.</p>
+    <div id="listaModos"></div>
+    <button class="ancho" id="bNuevoModo">＋ Nuevo modo</button>
+  </div>
+  <div class="card" id="editorModo" hidden>
+    <h2>Editar modo</h2>
+    <label class="campo">Nombre<input id="mNombre" maxlength="24"></label>
+    <label class="campo">Dedo índice levantado
+      <select id="mPuntero">
+        <option value="ninguno">No hace nada</option>
+        <option value="pantalla" class="solo-nativo">Cursor en el celular (pellizco = tocar)</option>
+        <option value="presentacion">Puntero en la presentación (pellizco = clic)</option>
+      </select>
+    </label>
+    <div id="mMapa"></div>
+    <div class="dosbot">
+      <button id="bDuplicar">Duplicar</button>
+      <button class="peligro" id="bBorrarModo">Borrar modo</button>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= MIS GESTOS ======================= -->
+<section class="tab" id="t-gestos">
+  <div class="card">
+    <h2>Grabar un gesto nuevo</h2>
+    <p class="nota">Haz la pose frente a la cámara. Durante la grabación gira un poco la mano y acércala y aléjala: así la reconoce en distintas posiciones.</p>
+    <label class="campo">Nombre del gesto<input id="gNombre" maxlength="20" placeholder="Ej: Spiderman, OK, Llamar"></label>
+    <div class="vista chica">
+      <canvas id="cvGestos" width="480" height="360"></canvas>
+      <div class="cuenta" id="gCuenta"></div>
+    </div>
+    <button class="ancho primario" id="bGrabar">● Grabar 3 segundos</button>
+    <p class="mini" id="gResultado"></p>
+  </div>
+  <div class="card">
+    <h2>Mis gestos</h2>
+    <div id="listaPoses"><p class="nota">Todavía no grabaste gestos.</p></div>
+    <label class="campo">Exigencia al reconocer <span class="val" id="vSens"></span>
+      <input type="range" id="rSens" min="0.6" max="1.6" step="0.05"></label>
+    <p class="nota">Más a la derecha reconoce más fácil, pero se confunde más con otras poses.</p>
+  </div>
+</section>
+
+<!-- ======================= MI MANO ======================= -->
+<section class="tab" id="t-mano">
+  <div class="card">
+    <h2>Escanear mi mano</h2>
+    <p class="nota">Mide las proporciones de tu mano. Con eso la app puede ignorar las manos de otras personas. Sirve para evitar gestos ajenos, no como seguridad: no reemplaza a una huella.</p>
+    <div class="vista chica">
+      <canvas id="cvMano" width="480" height="360"></canvas>
+      <div class="cuenta" id="mCuenta"></div>
+    </div>
+    <button class="ancho primario" id="bEscanear">Escanear (palma abierta, 5 s)</button>
+    <p class="mini" id="mResultado"></p>
+    <label class="switch"><input type="checkbox" id="swSolo"><span></span>Responder solo a mi mano</label>
+    <label class="campo">Tolerancia <span class="val" id="vTol"></span><input type="range" id="rTol" min="1.5" max="4.5" step="0.1"></label>
+    <p class="mini" id="duenoVivo"></p>
+  </div>
+
+  <div class="card">
+    <h2>Calibrar a tu mano</h2>
+    <p class="nota">Tres pasos cortos. Ajusta cuándo cuenta un pellizco y qué tan largo debe ser un barrido.</p>
+    <ol class="pasos" id="pasosCal">
+      <li>Palma abierta frente a la cámara (3 s)</li>
+      <li>Pellizco: junta pulgar e índice (3 s)</li>
+      <li>Haz 3 barridos a la izquierda con la palma abierta (6 s)</li>
+    </ol>
+    <button class="ancho primario" id="bCalibrar">Empezar calibración</button>
+    <p class="mini" id="calResultado"></p>
+  </div>
+
+  <div class="card">
+    <h2>Ajustes finos</h2>
+    <label class="campo">Largo del barrido <span class="val" id="vBarr"></span><input type="range" id="rBarr" min="0.10" max="0.40" step="0.01"></label>
+    <label class="campo">Tiempo para poses sostenidas <span class="val" id="vHold"></span><input type="range" id="rHold" min="300" max="1500" step="50"></label>
+    <label class="campo">Tiempo del puño (pausa) <span class="val" id="vPuno"></span><input type="range" id="rPuno" min="500" max="2500" step="100"></label>
+    <label class="campo">Suavizado del puntero <span class="val" id="vSuav"></span><input type="range" id="rSuav" min="0.3" max="3" step="0.1"></label>
+    <label class="campo">Alcance del puntero <span class="val" id="vMarg"></span><input type="range" id="rMarg" min="0.02" max="0.30" step="0.01"></label>
+    <label class="campo">Ahorro sin mano a la vista <span class="val" id="vRepo"></span><input type="range" id="rRepo" min="3" max="60" step="1"></label>
+    <label class="switch"><input type="checkbox" id="swVibrar"><span></span>Vibrar al reconocer un gesto</label>
+    <button class="ancho" id="bRestablecer">Restablecer ajustes</button>
+  </div>
+</section>
+
+<!-- ======================= PRESENTACIÓN ======================= -->
+<section class="tab" id="t-pres">
+  <div class="card">
+    <h2>Laptop con Remoto.py <span class="led" id="ledLaptop"></span></h2>
+    <p class="nota">Ejecuta Remoto.py en la laptop y escribe aquí la IP que muestra (sin https ni puerto).</p>
+    <div class="dos">
+      <label class="campo">IP<input id="pIp" inputmode="decimal" placeholder="192.168.1.10"></label>
+      <label class="campo corto">Puerto<input id="pPuerto" inputmode="numeric" placeholder="8000"></label>
+      <label class="campo corto solo-web">https<input id="pPuertoTls" inputmode="numeric" placeholder="8443"></label>
+    </div>
+    <p class="nota solo-web">La primera vez toca <b>Aceptar certificado</b>: se abre la página de Remoto.py, Chrome avisa "conexión no privada", tocas <b>Configuración avanzada › Continuar</b> y vuelves aquí. Si Chrome pregunta por <b>dispositivos de la red local</b>, permítelo.</p>
+    <button class="ancho solo-web" id="bCert">Aceptar certificado</button>
+    <button class="ancho" id="bProbar">Probar conexión</button>
+    <p class="mini" id="pResultado"></p>
+    <button class="ancho primario" id="bModoPres">Usar el modo Presentación con gestos</button>
+  </div>
+  <div class="card">
+    <h2>Control táctil</h2>
+    <div class="dos">
+      <button class="grande" data-pk="ArrowLeft">◀<small>anterior</small></button>
+      <button class="grande rojo" data-pk="ArrowRight">▶<small>siguiente</small></button>
+    </div>
+    <div class="pad" id="pad"><span>Desliza para mover el puntero<br>Toca una vez para hacer clic</span><i id="padDot"></i></div>
+    <div class="tres">
+      <button class="amb" data-pc="zoom">🔍 Zoom</button>
+      <button class="amb" data-pc="zoomin">＋</button>
+      <button class="amb" data-pc="zoomout">－</button>
+      <button data-pk=" ">Avanzar</button>
+      <button data-pc="fs">⛶ Pantalla</button>
+      <button data-pk="Escape">Salir</button>
+    </div>
+  </div>
+</section>
+</main>
+
+<nav class="tabs">
+  <button data-tab="inicio" class="on"><i>⌂</i>Inicio</button>
+  <button data-tab="modos"><i>☰</i>Modos</button>
+  <button data-tab="gestos"><i>✋</i>Gestos</button>
+  <button data-tab="mano"><i>◎</i>Mi mano</button>
+  <button data-tab="pres"><i>▶</i>Presentar</button>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script src="capacitor.js"></script>
+<script src="motor.js"></script>
+<script src="web.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
